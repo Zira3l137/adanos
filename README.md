@@ -9,7 +9,8 @@ A content workbench for Gothic, built on [zenkit-rs](https://github.com/Zira3l13
 the engine does when a new game starts, then shows what they make: every item, NPC and dialogue,
 with what each line says, what each NPC carries and wears, and every value their code set. Its
 saves can be changed too: what the hero is and carries, the quest log, and the scripts'
-variables.
+variables. And its texts can be translated: out to a `.po` file, and back into an archive the
+game loads.
 
 Adanos was made by Zira3l137 with the assistance of Claude (Claude Opus 5.5), Anthropic's AI model.
 
@@ -64,6 +65,25 @@ rendering and layout; `--no-default-features` builds it on Zed's GPUI instead.
 - **Writing a save** puts the new one in its folder and keeps the old one beside it, as
   `savegame3.bak` for `savegame3`, until the next write. The game's load menu does not list it;
   to go back, delete the slot's folder and take `.bak` off the backup's name.
+- **Translation.** The Translation view lists every text the player reads: the spoken lines, and
+  the strings of the scripts and menus that reach the screen, like items' names and
+  descriptions, dialogue choices, quest log entries and what `Print` shows. A script string
+  counts when it is seen to flow into one of those, through the scripts' own functions too;
+  strings that reach only names, like models and animations, are left out, and those that reach
+  neither are kept, marked *not sure*, if they read like words.
+- **Translating** happens right there: pick a text, type its translation, and Enter goes on to
+  the next one, Ctrl+Enter to the next not translated. A spoken line plays from beside it. A
+  translation can be marked for review, and the list filtered to those, to those translated or
+  not, and searched.
+- **The translation is a gettext `.po` file**, saved as you type: one Adanos keeps for each game
+  in its data folder, or one of your choice (**Save as…**). It opens in Poedit, Weblate or any
+  other editor, each text with what it is in a note and where it is as its context, so work can
+  go back and forth (**Open…**). The translator's comments and review marks are kept, and so are
+  translations of texts a mod's update took away, as obsolete entries.
+- **Installing a translation** writes the translated scripts and spoken lines, in the code page
+  its fonts are made for, into an archive over the game's own: `Data/<name>.vdf` for the game,
+  which every mod loads too, or `Data/ModVDF/<name>.mod` for a mod, named in its `.ini` (kept
+  as `.ini.bak`), which only that mod loads.
 - **Appearance.** Light and dark themes, or the system's, and on Windows 11 (22H2 or later) the
   Mica and Mica Alt window materials. The choice, and the games opened lately, are kept in
   `adanos/settings.toml` in your config folder (`%APPDATA%` on Windows, `~/.config` on Linux).
@@ -78,10 +98,10 @@ Equipped items cannot be taken away, since the hero's body holds them.
 
 ## Keys
 
-| Keys                  | Does                                  |
-|-----------------------|---------------------------------------|
+| Keys                   | Does                                  |
+|------------------------|---------------------------------------|
 | Ctrl+O                | Open a game folder                    |
-| Ctrl+1, Ctrl+2        | Content, or saves                     |
+| Ctrl+1, Ctrl+2, Ctrl+3 | Content, saves, or translation       |
 | Ctrl+S                | Write the open save                   |
 | F5                    | Reload the game                       |
 | Ctrl+F                | Search the list                       |
@@ -91,9 +111,9 @@ Equipped items cannot be taken away, since the hero's body holds them.
 
 ## What is next
 
-Adanos is to become four tools on the same content: the browser and the save editor it has, a
-**translation** tool that takes every text out and puts it back, and a **mod conflict checker**
-that shows what each mod changes and where two mods change the same thing.
+Adanos is to become four tools on the same content: the browser, the save editor and the
+translation tool it has, and a **mod conflict checker** that shows what each mod changes and
+where two mods change the same thing.
 
 ## License
 

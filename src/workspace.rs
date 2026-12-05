@@ -50,6 +50,7 @@ use crate::prefs::Recent;
 use crate::prefs::ThemeChoice;
 use crate::saves::OpenEntry;
 use crate::saves::Saves;
+use crate::translator::Translator;
 
 /// What the window starts with.
 pub enum Startup {
@@ -69,7 +70,11 @@ enum State {
 enum View {
     Content,
     Saves,
+    Translation,
 }
+
+const VIEWS: [(View, &str); 3] =
+    [(View::Content, "Content"), (View::Saves, "Saves"), (View::Translation, "Translation")];
 
 /// A game whose scripts have run, ready to browse.
 struct Loaded {
@@ -85,6 +90,8 @@ pub struct Workspace {
     view: View,
     /// Made the first time the saves are shown, since it looks through the saves folder.
     saves: Option<Entity<Saves>>,
+    /// Made the first time the translation is shown, since it reads the texts again.
+    translator: Option<Entity<Translator>>,
     focus: FocusHandle,
     _loading: Option<Task<()>>,
     _saves: Option<Subscription>,
@@ -97,6 +104,7 @@ impl Workspace {
             state: State::Welcome,
             view: View::Content,
             saves: None,
+            translator: None,
             focus: cx.focus_handle(),
             _loading: None,
             _saves: None,
@@ -135,6 +143,7 @@ impl Workspace {
         self.view = View::Content;
         self.saves = None;
         self._saves = None;
+        self.translator = None;
         window.set_window_title(&format!("{name} — Adanos"));
         cx.notify();
         let failed_path = path.clone();
@@ -245,6 +254,12 @@ impl Workspace {
                 }
                 saves.read(cx).focus.clone()
             }
+            View::Translation => {
+                let browser = browser.clone();
+                let translator = (self.translator)
+                    .get_or_insert_with(|| cx.new(|cx| Translator::new(browser, window, cx)));
+                translator.read(cx).focus.clone()
+            }
         };
         self.view = view;
         window.focus(&focus, cx);
@@ -314,7 +329,7 @@ impl Workspace {
                 )
             })
             .when(open, |this| {
-                let selected = if self.view == View::Saves { 1 } else { 0 };
+                let selected = VIEWS.iter().position(|(v, _)| *v == self.view).unwrap_or(0);
                 this.child(
                     h_flex().pl_4().occlude().child(
                         TabBar::new("view")
@@ -322,11 +337,9 @@ impl Workspace {
                             .small()
                             .selected_index(selected)
                             .on_click(cx.listener(|this, ix: &usize, window, cx| {
-                                let view = if *ix == 1 { View::Saves } else { View::Content };
-                                this.set_view(view, window, cx)
+                                this.set_view(VIEWS[*ix].0, window, cx)
                             }))
-                            .child(Tab::new().label("Content"))
-                            .child(Tab::new().label("Saves")),
+                            .children(VIEWS.iter().map(|(_, label)| Tab::new().label(*label))),
                     ),
                 )
             })
@@ -540,8 +553,9 @@ impl Render for Workspace {
             State::Failed { path, error } => {
                 self.render_failed(&path.clone(), &error.clone(), cx).into_any_element()
             }
-            State::Open(browser) => match (self.view, &self.saves) {
-                (View::Saves, Some(saves)) => saves.clone().into_any_element(),
+            State::Open(browser) => match (self.view, &self.saves, &self.translator) {
+                (View::Saves, Some(saves), _) => saves.clone().into_any_element(),
+                (View::Translation, _, Some(translator)) => translator.clone().into_any_element(),
                 _ => browser.clone().into_any_element(),
             },
         };
@@ -565,6 +579,9 @@ impl Render for Workspace {
                     this.set_view(View::Saves, window, cx)
                 }),
             )
+            .on_action(cx.listener(|this, _: &ShowTranslation, window, cx| {
+                this.set_view(View::Translation, window, cx)
+            }))
             .drag_over::<ExternalPaths>(|style, _, _, cx| {
                 style.bg(cx.theme().drop_target.opacity(0.35))
             })

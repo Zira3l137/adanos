@@ -16,6 +16,7 @@ mod prefs;
 mod save_editor;
 mod saves;
 mod settings;
+mod translator;
 mod voice;
 mod workspace;
 
@@ -55,6 +56,7 @@ gpui_kit::assets::icon_assets!(
         BookOpen,
         ChevronRight,
         CircleAlert,
+        FileText,
         FolderOpen,
         HardDrive,
         Gem,

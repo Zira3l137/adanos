@@ -1,6 +1,8 @@
 //! The app's own settings, kept between runs in `adanos/settings.toml` in the user's config folder.
 
+use std::collections::BTreeMap;
 use std::io;
+use std::path::Path;
 use std::path::PathBuf;
 
 use serde::Deserialize;
@@ -16,6 +18,17 @@ pub struct Prefs {
     pub material: Material,
     /// The games opened last, latest first.
     pub recent: Vec<Recent>,
+    /// The `.po` file each game's translation is kept in, by [`translation_key`].
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub translations: BTreeMap<String, PathBuf>,
+}
+
+/// What a translation belongs to: a game folder, and the mod it runs, if any.
+pub fn translation_key(game: &Path, with_mod: Option<&str>) -> String {
+    match with_mod {
+        Some(id) => format!("{} | {id}", game.display()),
+        None => game.display().to_string(),
+    }
 }
 
 impl gpui_kit::Global for Prefs {}
@@ -121,6 +134,8 @@ mod tests {
             codepage: Some("1251".into()),
         });
         prefs.remember(recent("/games/Gothic"));
+        let key = translation_key(Path::new("/games/Gothic II"), Some("Archolos"));
+        prefs.translations.insert(key, "/translations/archolos-en.po".into());
         assert_eq!(Prefs::parse(&prefs.to_text()).unwrap(), prefs);
     }
 

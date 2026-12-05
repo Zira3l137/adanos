@@ -3,6 +3,7 @@
 
 use std::ops::Range;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use adanos_content::Codepage;
@@ -63,8 +64,8 @@ pub struct Browser {
     pub with_mod: Option<String>,
     /// The code page picked over the one found in the texts.
     pub codepage_choice: Option<Codepage>,
-    /// The game's files as mounted, to find the dialogues' voices in.
-    pub(crate) files: Files,
+    /// The game's files as mounted, to find the dialogues' voices and the texts to translate in.
+    pub(crate) files: Arc<Files>,
     pub(crate) content: Content,
     /// Classes in the order the sidebar shows them: items, NPCs and dialogues first.
     order: Vec<usize>,
@@ -117,7 +118,7 @@ impl Browser {
             game,
             with_mod,
             codepage_choice,
-            files,
+            files: Arc::new(files),
             content,
             order,
             class,
