@@ -568,7 +568,7 @@ impl Translator {
             .into_any_element()
     }
 
-    fn render_toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_toolbar(&self, cx: &Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let ready = matches!(self.state, State::Ready);
         let saving = match self.saving {
@@ -627,7 +627,7 @@ impl Translator {
             )
     }
 
-    fn render_editor(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn render_editor(&self, cx: &Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let Some(index) = self.selected else {
             return div()
