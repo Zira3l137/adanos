@@ -31,6 +31,7 @@ actions!(
         ShowContent,
         ShowSaves,
         ShowTranslation,
+        ShowConflicts,
         WriteSave,
     ]
 );
@@ -54,6 +55,7 @@ pub fn bind(cx: &mut App) {
         binding("secondary-1", ShowContent, WORKSPACE, cx),
         binding("secondary-2", ShowSaves, WORKSPACE, cx),
         binding("secondary-3", ShowTranslation, WORKSPACE, cx),
+        binding("secondary-4", ShowConflicts, WORKSPACE, cx),
         binding("secondary-s", WriteSave, SAVES, cx),
         binding("secondary-f", FocusSearch, BROWSER, cx),
         binding("alt-left", GoBack, BROWSER, cx),

@@ -9,8 +9,9 @@ A content workbench for Gothic, built on [zenkit-rs](https://github.com/Zira3l13
 the engine does when a new game starts, then shows what they make: every item, NPC and dialogue,
 with what each line says, what each NPC carries and wears, and every value their code set. Its
 saves can be changed too: what the hero is and carries, the quest log, and the scripts'
-variables. And its texts can be translated: out to a `.po` file, and back into an archive the
-game loads.
+variables. Its texts can be translated, and put back into an archive the game loads. And its
+archives can be checked against each other: which one the game takes each file from, and what
+one's scripts change in another's.
 
 Adanos was made by Zira3l137 with the assistance of Claude (Claude Opus 5.5), Anthropic's AI model.
 
@@ -84,6 +85,18 @@ rendering and layout; `--no-default-features` builds it on Zed's GPUI instead.
   its fonts are made for, into an archive over the game's own: `Data/<name>.vdf` for the game,
   which every mod loads too, or `Data/ModVDF/<name>.mod` for a mod, named in its `.ini` (kept
   as `.ini.bak`), which only that mod loads.
+- **Conflicts.** The Conflicts view lists the archives the game loads, with the chosen mod's,
+  newest first, as the engine weighs them: of two archives with a file, it takes the newer
+  one's copy. Each says how many files only it has, how many it takes over others and how many
+  it loses to them; picking one shows only its files. Every file more than one archive has is
+  listed with the archive taken and the ones it overrides, rated by what it is, scripts and
+  worlds first. Files every archive has the same copy of are hidden, and archives as old as
+  each other are pointed out, since then the order the engine finds them in decides.
+- **What scripts change.** Compiled scripts are taken whole, so a script patch in `Data` can
+  replace a mod's quests without a word. Where two archives bring them, Adanos compares the
+  ones taken with the ones replaced by name: what they change, add, and lose. The code is
+  compared by what it does, so the same scripts compiled again show no changes. Names link to
+  the content browser.
 - **Appearance.** Light and dark themes, or the system's, and on Windows 11 (22H2 or later) the
   Mica and Mica Alt window materials. The choice, and the games opened lately, are kept in
   `adanos/settings.toml` in your config folder (`%APPDATA%` on Windows, `~/.config` on Linux).
@@ -98,22 +111,16 @@ Equipped items cannot be taken away, since the hero's body holds them.
 
 ## Keys
 
-| Keys                   | Does                                  |
-|------------------------|---------------------------------------|
-| Ctrl+O                | Open a game folder                    |
-| Ctrl+1, Ctrl+2, Ctrl+3 | Content, saves, or translation       |
-| Ctrl+S                | Write the open save                   |
-| F5                    | Reload the game                       |
-| Ctrl+F                | Search the list                       |
-| Up, Down, Page Up/Down, Home, End | Move through the list     |
-| Ctrl+Page Up/Down     | The class before or after             |
-| Alt+Left, Alt+Right   | Back and forward                      |
-
-## What is next
-
-Adanos is to become four tools on the same content: the browser, the save editor and the
-translation tool it has, and a **mod conflict checker** that shows what each mod changes and
-where two mods change the same thing.
+| Keys                              | Does                                   |
+|-----------------------------------|----------------------------------------|
+| Ctrl+O                            | Open a game folder                     |
+| Ctrl+1 … Ctrl+4                   | Content, saves, translation, conflicts |
+| Ctrl+S                            | Write the open save                    |
+| F5                                | Reload the game                        |
+| Ctrl+F                            | Search the list                        |
+| Up, Down, Page Up/Down, Home, End | Move through the list                  |
+| Ctrl+Page Up/Down                 | The class before or after              |
+| Alt+Left, Alt+Right               | Back and forward                       |
 
 ## License
 

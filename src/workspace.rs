@@ -45,6 +45,7 @@ use gpui_kit::px;
 
 use crate::actions::*;
 use crate::browser::Browser;
+use crate::conflicts::Conflicts;
 use crate::prefs::Prefs;
 use crate::prefs::Recent;
 use crate::prefs::ThemeChoice;
@@ -71,10 +72,15 @@ enum View {
     Content,
     Saves,
     Translation,
+    Conflicts,
 }
 
-const VIEWS: [(View, &str); 3] =
-    [(View::Content, "Content"), (View::Saves, "Saves"), (View::Translation, "Translation")];
+const VIEWS: [(View, &str); 4] = [
+    (View::Content, "Content"),
+    (View::Saves, "Saves"),
+    (View::Translation, "Translation"),
+    (View::Conflicts, "Conflicts"),
+];
 
 /// A game whose scripts have run, ready to browse.
 struct Loaded {
@@ -92,9 +98,12 @@ pub struct Workspace {
     saves: Option<Entity<Saves>>,
     /// Made the first time the translation is shown, since it reads the texts again.
     translator: Option<Entity<Translator>>,
+    /// Made the first time the conflicts are shown, since it reads every archive's catalog.
+    conflicts: Option<Entity<Conflicts>>,
     focus: FocusHandle,
     _loading: Option<Task<()>>,
     _saves: Option<Subscription>,
+    _conflicts: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -105,9 +114,11 @@ impl Workspace {
             view: View::Content,
             saves: None,
             translator: None,
+            conflicts: None,
             focus: cx.focus_handle(),
             _loading: None,
             _saves: None,
+            _conflicts: None,
             // GPUI resets the window's dark frame when the system's appearance changes, and a
             // theme that follows the system changes with it.
             _subscriptions: vec![cx.observe_window_appearance(window, |_, window, cx| {
@@ -144,6 +155,8 @@ impl Workspace {
         self.saves = None;
         self._saves = None;
         self.translator = None;
+        self.conflicts = None;
+        self._conflicts = None;
         window.set_window_title(&format!("{name} — Adanos"));
         cx.notify();
         let failed_path = path.clone();
@@ -259,6 +272,20 @@ impl Workspace {
                 let translator = (self.translator)
                     .get_or_insert_with(|| cx.new(|cx| Translator::new(browser, window, cx)));
                 translator.read(cx).focus.clone()
+            }
+            View::Conflicts => {
+                let browser = browser.clone();
+                let conflicts = (self.conflicts)
+                    .get_or_insert_with(|| cx.new(|cx| Conflicts::new(browser, window, cx)))
+                    .clone();
+                if self._conflicts.is_none() {
+                    self._conflicts = Some(cx.subscribe_in(
+                        &conflicts,
+                        window,
+                        |this, _, event: &OpenEntry, window, cx| this.reveal(event.0, window, cx),
+                    ));
+                }
+                conflicts.read(cx).focus.clone()
             }
         };
         self.view = view;
@@ -553,11 +580,15 @@ impl Render for Workspace {
             State::Failed { path, error } => {
                 self.render_failed(&path.clone(), &error.clone(), cx).into_any_element()
             }
-            State::Open(browser) => match (self.view, &self.saves, &self.translator) {
-                (View::Saves, Some(saves), _) => saves.clone().into_any_element(),
-                (View::Translation, _, Some(translator)) => translator.clone().into_any_element(),
-                _ => browser.clone().into_any_element(),
-            },
+            State::Open(browser) => {
+                let view = match self.view {
+                    View::Saves => self.saves.clone().map(|e| e.into_any_element()),
+                    View::Translation => self.translator.clone().map(|e| e.into_any_element()),
+                    View::Conflicts => self.conflicts.clone().map(|e| e.into_any_element()),
+                    View::Content => None,
+                };
+                view.unwrap_or_else(|| browser.clone().into_any_element())
+            }
         };
         v_flex()
             .id("workspace")
@@ -581,6 +612,9 @@ impl Render for Workspace {
             )
             .on_action(cx.listener(|this, _: &ShowTranslation, window, cx| {
                 this.set_view(View::Translation, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ShowConflicts, window, cx| {
+                this.set_view(View::Conflicts, window, cx)
             }))
             .drag_over::<ExternalPaths>(|style, _, _, cx| {
                 style.bg(cx.theme().drop_target.opacity(0.35))

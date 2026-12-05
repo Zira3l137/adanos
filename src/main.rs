@@ -11,6 +11,7 @@
 mod actions;
 mod appearance;
 mod browser;
+mod conflicts;
 mod detail;
 mod prefs;
 mod save_editor;
