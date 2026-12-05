@@ -3,6 +3,7 @@
 //! the text of every spoken line, and the game's saves.
 
 mod codepage;
+pub mod conflicts;
 mod content;
 mod dialogue;
 mod game;
