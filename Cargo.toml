@@ -1,0 +1,60 @@
+[package]
+name = "adanos"
+description = "A content workbench for Gothic: its items, NPCs and dialogues, from the game's own scripts"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/Zira3l137/adanos"
+keywords = ["gothic", "zengin", "daedalus", "modding", "gui"]
+categories = ["game-development", "gui"]
+publish = false
+
+[workspace]
+members = ["crates/content"]
+
+[dependencies]
+adanos-content = { path = "crates/content" }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+clap = { version = "4.6", features = ["derive"] }
+dirs = "6"
+gpui-kit = "0.11"
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+
+[features]
+default = ["gpui-fast"]
+# Builds on GPUI Fast, longbridge's fork of GPUI with faster rendering and layout, instead of Zed's.
+gpui-fast = ["gpui-kit/gpui-fast"]
+
+# DWM and the window handle tint Mica to match the theme.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Console"] }
+raw-window-handle = "0.6"
+winreg = "0.56"
+
+# Puts the icon in the Windows executable, where GPUI looks for the window's icon.
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[lints]
+workspace = true
+
+[workspace.lints.rust]
+# Only calls into Windows need unsafe code, and allow it right there: attaching to a console, and
+# Mica's tint.
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+undocumented_unsafe_blocks = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+
+# GPUI is slow unoptimised; Adanos's own code stays quick to rebuild.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false

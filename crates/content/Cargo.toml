@@ -1,0 +1,25 @@
+[package]
+name = "adanos-content"
+description = "What Adanos reads from a Gothic game: its archives, scripts and dialogue lines, without a window"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/Zira3l137/adanos"
+publish = false
+
+[dependencies]
+# Text in the scripts is in the code page the game was localised with.
+encoding_rs = "0.8"
+thiserror = "2"
+zenkit = { package = "zenkit-rs", version = "0.1.4", default-features = false, features = [
+    "vfs",
+    "cutscene",
+    "daedalus",
+    "parallel",
+] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
