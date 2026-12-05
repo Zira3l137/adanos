@@ -1,6 +1,7 @@
 //! A game's folder, and its files as the engine sees them: its archives first, then the folder.
 
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -100,7 +101,7 @@ impl Game {
             vfs.mount_disk(archive, Overwrite::Older)
                 .map_err(|source| Error::Archive { path: archive.clone(), source })?;
         }
-        Ok(Files { vfs, root: self.root.clone() })
+        Ok(Files { vfs, speech: speech_files(&self.root), root: self.root.clone() })
     }
 }
 
@@ -109,6 +110,8 @@ impl Game {
 pub struct Files {
     vfs: Vfs,
     root: PathBuf,
+    /// The voices in `_work/Data/Sound/Speech`, by their names in upper case.
+    speech: HashMap<String, PathBuf>,
 }
 
 impl Files {
@@ -137,10 +140,47 @@ impl Files {
         }
     }
 
+    /// A spoken line's sound file, like `DIA_XARDAS_HELLO_14_00.WAV`. The engine finds sounds by
+    /// their name alone, wherever they lie in the archives, and then in `_work/Data/Sound/Speech`.
+    pub fn voice(&self, name: &str) -> Result<Option<Cow<'_, [u8]>>, Error> {
+        if let Some(node) = self.vfs.find(name).filter(|node| node.is_file()) {
+            let data =
+                node.try_data().map_err(|source| Error::Read { path: name.into(), source })?;
+            if let Some(data) = data {
+                return Ok(Some(Cow::Borrowed(data)));
+            }
+        }
+        match self.speech.get(&name.to_ascii_uppercase()) {
+            Some(file) => {
+                let data = std::fs::read(file)
+                    .map_err(|source| Error::Io { path: file.clone(), source })?;
+                Ok((!data.is_empty()).then_some(Cow::Owned(data)))
+            }
+            None => Ok(None),
+        }
+    }
+
+    pub fn has_voice(&self, name: &str) -> bool {
+        self.vfs.find(name).is_some_and(|node| node.is_file())
+            || self.speech.contains_key(&name.to_ascii_uppercase())
+    }
+
     /// Whether the file comes from an archive rather than the folder.
     pub fn in_archive(&self, path: &str) -> bool {
         self.vfs.resolve(path).is_some_and(|node| node.is_file())
     }
+}
+
+fn speech_files(root: &Path) -> HashMap<String, PathBuf> {
+    let mut dir = Some(root.to_owned());
+    for part in ["_work", "Data", "Sound", "Speech"] {
+        dir = dir.and_then(|d| child(&d, part));
+    }
+    let Some(entries) = dir.and_then(|d| std::fs::read_dir(d).ok()) else { return HashMap::new() };
+    (entries.flatten())
+        .filter(|entry| entry.path().is_file())
+        .map(|entry| (entry.file_name().to_string_lossy().to_ascii_uppercase(), entry.path()))
+        .collect()
 }
 
 /// What GothicStarter reads from a mod's `.ini`: `Title=` in `[INFO]`, and the archives,
@@ -219,6 +259,41 @@ mod tests {
     }
 
     #[test]
+    fn finds_voices_by_name() {
+        use zenkit::vfs::DiskOptions;
+        use zenkit::vfs::Node;
+
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let mut vfs = Vfs::new();
+        let speech = vfs.mkdir("_WORK/DATA/SOUND/SPEECH/ADDON").unwrap();
+        speech
+            .insert(Node::file("A.WAV", b"in an archive".to_vec(), std::time::UNIX_EPOCH))
+            .unwrap();
+        std::fs::create_dir_all(root.join("Data")).unwrap();
+        let archive = std::fs::File::create(root.join("Data/Speech.vdf")).unwrap();
+        vfs.write_disk(archive, &DiskOptions::new(zenkit::GameVersion::Gothic2)).unwrap();
+        write(&root.join("_work/data/sound/speech/b.wav"), b"in the folder");
+
+        let files = Game::open(root).unwrap().mount(None).unwrap();
+        assert_eq!(files.voice("a.wav").unwrap().as_deref(), Some(&b"in an archive"[..]));
+        assert_eq!(files.voice("B.WAV").unwrap().as_deref(), Some(&b"in the folder"[..]));
+        assert!(files.has_voice("A.WAV") && files.has_voice("b.wav"));
+        assert!(!files.has_voice("C.WAV"));
+        assert_eq!(files.voice("C.WAV").unwrap(), None);
+    }
+
+    #[test]
+    fn files_cross_threads() {
+        // Adanos mounts a game on a background thread and hands the files to the window.
+        fn send<T: Send>() {}
+        send::<Files>();
+        send::<crate::Content>();
+        send::<crate::save::Save>();
+        send::<crate::voice::Sound>();
+    }
+
+    #[test]
     fn finds_archives_mods_and_files() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
@@ -241,7 +316,7 @@ mod tests {
         assert_eq!(big.archives.len(), 1);
         assert_eq!(big.missing, ["gone.mod"]);
 
-        let files = Files { vfs: Vfs::new(), root: root.to_path_buf() };
+        let files = Files { vfs: Vfs::new(), speech: speech_files(root), root: root.to_path_buf() };
         let dat = files.read("_WORK/DATA/SCRIPTS/_COMPILED/GOTHIC.DAT").unwrap();
         assert_eq!(dat.as_deref(), Some(&b"dat"[..]));
         assert!(files.read("_WORK/DATA/SCRIPTS/_COMPILED/MENU.DAT").unwrap().is_none());

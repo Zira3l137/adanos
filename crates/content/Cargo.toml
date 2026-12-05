@@ -10,6 +10,8 @@ publish = false
 [dependencies]
 # Text in the scripts is in the code page the game was localised with.
 encoding_rs = "0.8"
+# The games' voices are PCM, ADPCM or MP3 in WAV files.
+symphonia = { version = "0.6", default-features = false, features = ["wav", "pcm", "adpcm", "mp3"] }
 thiserror = "2"
 zenkit = { package = "zenkit-rs", version = "0.1.4", default-features = false, features = [
     "vfs",

@@ -31,7 +31,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
-            libxcb1-dev libvulkan-dev libfontconfig-dev
+            libxcb1-dev libvulkan-dev libfontconfig-dev libasound2-dev
       # Pull requests read main's cache but never write their own, which would only evict it.
       - uses: Swatinem/rust-cache@v2
         with:

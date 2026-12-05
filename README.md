@@ -27,7 +27,8 @@ cargo run --release -- "C:\Games\Gothic II" --mod MyMod
 ```
 
 It needs a recent stable Rust, and on Linux the packages GPUI builds against
-(`libxkbcommon-dev`, `libwayland-dev`, `libxcb1-dev`, `libvulkan-dev`, `libfontconfig-dev`).
+(`libxkbcommon-dev`, `libwayland-dev`, `libxcb1-dev`, `libvulkan-dev`, `libfontconfig-dev`,
+and `libasound2-dev` for sound).
 It builds on [GPUI Fast](https://github.com/longbridge/gpui-fast), a fork of GPUI with faster
 rendering and layout; `--no-default-features` builds it on Zed's GPUI instead.
 
@@ -46,7 +47,9 @@ rendering and layout; `--no-default-features` builds it on Zed's GPUI instead.
 - **NPCs** show their level, guild, attributes and daily routine; their body, head and armour;
   their inventory as their code fills it; and every dialogue they have.
 - **Dialogues** show their NPC and conditions, every line spoken with its speaker, text and voice
-  file, and the choices they add, with what each one leads to.
+  file, and the choices they add, with what each one leads to. A line whose voice file the game
+  has gets a play button; the file is looked up by name in the archives and then in
+  `_work/Data/Sound/Speech`, as the engine does, and may be PCM, ADPCM or MP3 in a WAV.
 - **Every member** of every instance, as the code left it. Instances that point to others link to
   them; back and forward go through what you opened.
 - **Texts in any code page.** The scripts store bytes; Adanos finds whether a game was localised

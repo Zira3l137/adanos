@@ -16,6 +16,7 @@ mod prefs;
 mod save_editor;
 mod saves;
 mod settings;
+mod voice;
 mod workspace;
 
 use std::borrow::Cow;
@@ -62,6 +63,7 @@ gpui_kit::assets::icon_assets!(
         Mic,
         Moon,
         Palette,
+        Play,
         RefreshCw,
         RotateCcw,
         Save,
@@ -70,6 +72,7 @@ gpui_kit::assets::icon_assets!(
         Settings,
         Shapes,
         Shirt,
+        Square,
         Sun,
         Sword,
         Trash,
@@ -146,6 +149,7 @@ fn main() {
     gpui_kit::application().with_assets(Assets).run(move |cx| {
         gpui_kit::init(cx);
         cx.set_global(prefs::Prefs::load());
+        cx.set_global(voice::Voices::default());
         actions::bind(cx);
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {

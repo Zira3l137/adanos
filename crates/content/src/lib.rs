@@ -7,6 +7,7 @@ mod content;
 mod dialogue;
 mod game;
 pub mod save;
+pub mod voice;
 
 use std::path::PathBuf;
 

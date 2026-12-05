@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use adanos_content::Codepage;
 use adanos_content::Content;
+use adanos_content::Files;
 use adanos_content::Game;
 use gpui_kit::AppContext as _;
 use gpui_kit::Context;
@@ -75,6 +76,7 @@ struct Loaded {
     game: Game,
     with_mod: Option<String>,
     codepage: Option<Codepage>,
+    files: Files,
     content: Content,
 }
 
@@ -151,8 +153,9 @@ impl Workspace {
     }
 
     fn show(&mut self, loaded: Loaded, window: &mut Window, cx: &mut Context<Self>) {
-        let Loaded { game, with_mod, codepage, content } = loaded;
-        let browser = cx.new(|cx| Browser::new(game, with_mod, codepage, content, window, cx));
+        let Loaded { game, with_mod, codepage, files, content } = loaded;
+        let browser =
+            cx.new(|cx| Browser::new(game, with_mod, codepage, files, content, window, cx));
         window.set_window_title(&format!("{} — Adanos", browser.read(cx).title()));
         let focus = browser.read(cx).focus.clone();
         window.focus(&focus, cx);
@@ -593,7 +596,7 @@ fn load(
     let files = game.mount(chosen).map_err(|e| e.report())?;
     let content = Content::load(&files, codepage).map_err(|e| e.report())?;
     let with_mod = chosen.map(|m| m.id.clone());
-    Ok(Loaded { game, with_mod, codepage, content })
+    Ok(Loaded { game, with_mod, codepage, files, content })
 }
 
 fn folder_name(path: &Path) -> String {

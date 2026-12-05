@@ -3,9 +3,11 @@
 
 use std::ops::Range;
 use std::rc::Rc;
+use std::time::Duration;
 
 use adanos_content::Codepage;
 use adanos_content::Content;
+use adanos_content::Files;
 use adanos_content::Game;
 use adanos_content::Kind;
 use adanos_content::Value;
@@ -25,6 +27,7 @@ use gpui_kit::SharedString;
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::Styled as _;
 use gpui_kit::Subscription;
+use gpui_kit::Task;
 use gpui_kit::UniformListScrollHandle;
 use gpui_kit::Window;
 use gpui_kit::assets::IconName;
@@ -32,6 +35,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::Icon;
 use gpui_kit::component::Sizable as _;
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::h_flex;
@@ -39,6 +43,7 @@ use gpui_kit::component::h_resizable;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::input::InputEvent;
 use gpui_kit::component::input::InputState;
+use gpui_kit::component::notification::Notification;
 use gpui_kit::component::resizable_panel;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::v_flex;
@@ -48,6 +53,7 @@ use gpui_kit::px;
 use gpui_kit::uniform_list;
 
 use crate::actions::*;
+use crate::voice::Voices;
 
 pub const ROW_HEIGHT: f32 = 28.;
 
@@ -57,6 +63,8 @@ pub struct Browser {
     pub with_mod: Option<String>,
     /// The code page picked over the one found in the texts.
     pub codepage_choice: Option<Codepage>,
+    /// The game's files as mounted, to find the dialogues' voices in.
+    pub(crate) files: Files,
     pub(crate) content: Content,
     /// Classes in the order the sidebar shows them: items, NPCs and dialogues first.
     order: Vec<usize>,
@@ -69,6 +77,7 @@ pub struct Browser {
     back: Vec<usize>,
     forward: Vec<usize>,
     pub focus: FocusHandle,
+    _voice: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -77,6 +86,7 @@ impl Browser {
         game: Game,
         with_mod: Option<String>,
         codepage_choice: Option<Codepage>,
+        files: Files,
         content: Content,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -107,6 +117,7 @@ impl Browser {
             game,
             with_mod,
             codepage_choice,
+            files,
             content,
             order,
             class,
@@ -118,6 +129,7 @@ impl Browser {
             back: Vec::new(),
             forward: Vec::new(),
             focus: cx.focus_handle(),
+            _voice: None,
             _subscriptions: vec![subscription],
         };
         browser.refresh(cx);
@@ -142,6 +154,56 @@ impl Browser {
         self.codepage_choice = choice;
         self.content.codepage = choice.unwrap_or(self.content.detected);
         self.refresh(cx);
+    }
+
+    /// Plays a spoken line's voice, or stops it if it is the one playing. It is decoded in the
+    /// background; a long line takes a moment.
+    pub(crate) fn toggle_voice(
+        &mut self,
+        name: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if Voices::playing(cx) == Some(name.as_str()) {
+            cx.global_mut::<Voices>().stop();
+            cx.notify();
+            return;
+        }
+        let data = match self.files.voice(&name) {
+            Ok(Some(data)) => data.into_owned(),
+            Ok(None) => return,
+            Err(error) => {
+                window.push_notification(Notification::error(error.report()), cx);
+                return;
+            }
+        };
+        let decoding = cx.background_spawn(async move {
+            adanos_content::voice::decode(&data).map_err(|e| e.to_string())
+        });
+        self._voice = Some(cx.spawn_in(window, async move |this, cx| {
+            let sound = decoding.await;
+            let started = this.update_in(cx, |_, window, cx| {
+                let played = sound.and_then(|sound| {
+                    let duration = sound.duration();
+                    let started = cx.global_mut::<Voices>().play(name.clone(), sound)?;
+                    Ok((started, duration))
+                });
+                cx.notify();
+                played
+                    .inspect_err(|error| {
+                        let note = Notification::error(format!("Cannot play {name}: {error}"));
+                        window.push_notification(note, cx);
+                    })
+                    .ok()
+            });
+            let Ok(Some((started, duration))) = started else { return };
+            // The device starts a little after the sound is handed over.
+            cx.background_executor().timer(duration + Duration::from_millis(200)).await;
+            let _ = this.update(cx, |_, cx| {
+                cx.global_mut::<Voices>().ended(started);
+                cx.notify();
+            });
+        }));
     }
 
     fn refresh(&mut self, cx: &mut Context<Self>) {

@@ -21,6 +21,8 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Icon;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::StyledExt as _;
+use gpui_kit::component::button::Button;
+use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::h_flex;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::v_flex;
@@ -30,6 +32,7 @@ use gpui_kit::px;
 
 use crate::browser::Browser;
 use crate::browser::grouped;
+use crate::voice::Voices;
 
 /// Names for the first six elements of `C_NPC.ATTRIBUTE`, the same in both games.
 const ATTRIBUTES: [&str; 6] =
@@ -285,6 +288,7 @@ impl Browser {
     ) -> Vec<AnyElement> {
         let theme = cx.theme();
         let content = self.content();
+        let playing = Voices::playing(cx).map(str::to_owned);
         lines
             .iter()
             .map(|line| {
@@ -303,12 +307,41 @@ impl Browser {
                             .text_color(if hero { theme.primary } else { theme.foreground })
                             .child(speaker(&line.speaker))
                             .when_some(voice, |this, voice| {
+                                let found = self.files.has_voice(&voice);
+                                let playing = playing.as_deref() == Some(voice.as_str());
+                                let id =
+                                    ElementId::Name(SharedString::from(format!("voice-{voice}")));
+                                let name = voice.clone();
                                 this.child(
                                     h_flex()
                                         .gap_1()
                                         .font_normal()
                                         .text_color(theme.muted_foreground)
-                                        .child(Icon::new(IconName::Mic).xsmall())
+                                        .when(found, |this| {
+                                            this.child(
+                                                Button::new(id)
+                                                    .ghost()
+                                                    .xsmall()
+                                                    .icon(if playing {
+                                                        IconName::Square
+                                                    } else {
+                                                        IconName::Play
+                                                    })
+                                                    .tooltip(if playing { "Stop" } else { "Play" })
+                                                    .on_click(cx.listener(
+                                                        move |this, _, window, cx| {
+                                                            this.toggle_voice(
+                                                                name.clone(),
+                                                                window,
+                                                                cx,
+                                                            )
+                                                        },
+                                                    )),
+                                            )
+                                        })
+                                        .when(!found, |this| {
+                                            this.child(Icon::new(IconName::Mic).xsmall())
+                                        })
                                         .child(voice),
                                 )
                             }),

@@ -18,6 +18,8 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 clap = { version = "4.6", features = ["derive"] }
 dirs = "6"
 gpui-kit = "0.11"
+# Plays the dialogues' voices; adanos-content decodes them.
+rodio = { version = "0.23", default-features = false, features = ["playback"] }
 serde = { version = "1", features = ["derive"] }
 toml = "1"
 
