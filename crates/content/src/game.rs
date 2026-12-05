@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::path::PathBuf;
 
+use zenkit::GameVersion;
 use zenkit::vfs::Overwrite;
 use zenkit::vfs::Vfs;
 
@@ -29,6 +30,7 @@ pub struct Mod {
     pub archives: Vec<PathBuf>,
     /// Archives its `.ini` names that are not there.
     pub missing: Vec<String>,
+    pub ini: PathBuf,
 }
 
 impl Game {
@@ -73,11 +75,23 @@ impl Game {
                     }
                 }
                 let title = ini.title.unwrap_or_else(|| id.clone());
-                mods.push(Mod { id, title, archives: found, missing });
+                mods.push(Mod { id, title, archives: found, missing, ini: path });
             }
         }
         mods.sort_by_key(|m| m.title.to_lowercase());
         Ok(Self { root, archives, mods })
+    }
+
+    /// Which game this is, by its program: `Gothic2.exe` is Gothic 2's.
+    pub fn version(&self) -> GameVersion {
+        let has = |program: &str| {
+            child(&self.root, "System").and_then(|system| child(&system, program)).is_some()
+        };
+        if has("GothicMod.exe") && !has("Gothic2.exe") {
+            GameVersion::Gothic1
+        } else {
+            GameVersion::Gothic2
+        }
     }
 
     /// The folder's name, to call the game by.
@@ -287,7 +301,10 @@ mod tests {
     fn files_cross_threads() {
         // Adanos mounts a game on a background thread and hands the files to the window.
         fn send<T: Send>() {}
+        fn sync<T: Sync>() {}
         send::<Files>();
+        // The window shares them with the background threads that read texts and voices.
+        sync::<Files>();
         send::<crate::Content>();
         send::<crate::save::Save>();
         send::<crate::voice::Sound>();

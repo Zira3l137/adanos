@@ -24,7 +24,7 @@ use crate::dialogue::Code;
 use crate::dialogue::Line;
 
 pub const SCRIPT_PATH: &str = "_WORK/DATA/SCRIPTS/_COMPILED/GOTHIC.DAT";
-const LIBRARY_PATHS: [&str; 2] =
+pub(crate) const LIBRARY_PATHS: [&str; 2] =
     ["_WORK/DATA/SCRIPTS/CONTENT/CUTSCENE/OU.BIN", "_WORK/DATA/SCRIPTS/CONTENT/CUTSCENE/OU.CSL"];
 
 /// The classes the browser gives views of their own.

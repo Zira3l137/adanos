@@ -6,7 +6,9 @@ mod codepage;
 mod content;
 mod dialogue;
 mod game;
+pub mod po;
 pub mod save;
+pub mod translation;
 pub mod voice;
 
 use std::path::PathBuf;
@@ -68,6 +70,12 @@ pub enum Error {
     #[error("cannot write the save {}", path.display())]
     WriteSave {
         path: PathBuf,
+        #[source]
+        source: zenkit::Error,
+    },
+    #[error("cannot write {what}")]
+    Encode {
+        what: &'static str,
         #[source]
         source: zenkit::Error,
     },
