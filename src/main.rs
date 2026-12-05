@@ -13,6 +13,8 @@ mod appearance;
 mod browser;
 mod detail;
 mod prefs;
+mod save_editor;
+mod saves;
 mod settings;
 mod workspace;
 
@@ -53,6 +55,7 @@ gpui_kit::assets::icon_assets!(
         ChevronRight,
         CircleAlert,
         FolderOpen,
+        HardDrive,
         Gem,
         Layers,
         MessageSquareText,
@@ -60,6 +63,8 @@ gpui_kit::assets::icon_assets!(
         Moon,
         Palette,
         RefreshCw,
+        RotateCcw,
+        Save,
         ScrollText,
         Search,
         Settings,
@@ -67,6 +72,7 @@ gpui_kit::assets::icon_assets!(
         Shirt,
         Sun,
         Sword,
+        Trash,
         Users,
         X
     ]

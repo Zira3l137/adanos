@@ -1,5 +1,5 @@
-//! The window: a welcome screen to pick a game folder, the game's content once its scripts have
-//! run, and the title bar's controls.
+//! The window: a welcome screen to pick a game folder, then the game's content and its saves,
+//! and the title bar's controls.
 
 use std::path::Path;
 use std::path::PathBuf;
@@ -35,6 +35,8 @@ use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::h_flex;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::spinner::Spinner;
+use gpui_kit::component::tab::Tab;
+use gpui_kit::component::tab::TabBar;
 use gpui_kit::component::v_flex;
 use gpui_kit::div;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -45,6 +47,8 @@ use crate::browser::Browser;
 use crate::prefs::Prefs;
 use crate::prefs::Recent;
 use crate::prefs::ThemeChoice;
+use crate::saves::OpenEntry;
+use crate::saves::Saves;
 
 /// What the window starts with.
 pub enum Startup {
@@ -59,6 +63,13 @@ enum State {
     Open(Entity<Browser>),
 }
 
+/// What an open game shows.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum View {
+    Content,
+    Saves,
+}
+
 /// A game whose scripts have run, ready to browse.
 struct Loaded {
     game: Game,
@@ -69,8 +80,12 @@ struct Loaded {
 
 pub struct Workspace {
     state: State,
+    view: View,
+    /// Made the first time the saves are shown, since it looks through the saves folder.
+    saves: Option<Entity<Saves>>,
     focus: FocusHandle,
     _loading: Option<Task<()>>,
+    _saves: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -78,8 +93,11 @@ impl Workspace {
     pub fn new(startup: Startup, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let workspace = Self {
             state: State::Welcome,
+            view: View::Content,
+            saves: None,
             focus: cx.focus_handle(),
             _loading: None,
+            _saves: None,
             // GPUI resets the window's dark frame when the system's appearance changes, and a
             // theme that follows the system changes with it.
             _subscriptions: vec![cx.observe_window_appearance(window, |_, window, cx| {
@@ -112,6 +130,9 @@ impl Workspace {
     ) {
         let name: SharedString = folder_name(&path).into();
         self.state = State::Loading { name: name.clone() };
+        self.view = View::Content;
+        self.saves = None;
+        self._saves = None;
         window.set_window_title(&format!("{name} — Adanos"));
         cx.notify();
         let failed_path = path.clone();
@@ -204,6 +225,37 @@ impl Workspace {
         }
     }
 
+    fn set_view(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
+        let State::Open(browser) = &self.state else { return };
+        let focus = match view {
+            View::Content => browser.read(cx).focus.clone(),
+            View::Saves => {
+                let browser = browser.clone();
+                let saves = self.saves.get_or_insert_with(|| cx.new(|cx| Saves::new(browser, cx)));
+                let saves = saves.clone();
+                if self._saves.is_none() {
+                    self._saves = Some(cx.subscribe_in(
+                        &saves,
+                        window,
+                        |this, _, event: &OpenEntry, window, cx| this.reveal(event.0, window, cx),
+                    ));
+                }
+                saves.read(cx).focus.clone()
+            }
+        };
+        self.view = view;
+        window.focus(&focus, cx);
+        cx.notify();
+    }
+
+    /// Shows an instance in the content browser.
+    fn reveal(&mut self, entry: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_view(View::Content, window, cx);
+        if let State::Open(browser) = &self.state {
+            browser.update(cx, |browser, cx| browser.navigate(entry, window, cx));
+        }
+    }
+
     fn quit(&mut self, _: &Quit, _: &mut Window, cx: &mut Context<Self>) {
         cx.quit();
     }
@@ -256,6 +308,23 @@ impl Workspace {
                         .text_sm()
                         .text_color(theme.muted_foreground)
                         .child(title),
+                )
+            })
+            .when(open, |this| {
+                let selected = if self.view == View::Saves { 1 } else { 0 };
+                this.child(
+                    h_flex().pl_4().occlude().child(
+                        TabBar::new("view")
+                            .segmented()
+                            .small()
+                            .selected_index(selected)
+                            .on_click(cx.listener(|this, ix: &usize, window, cx| {
+                                let view = if *ix == 1 { View::Saves } else { View::Content };
+                                this.set_view(view, window, cx)
+                            }))
+                            .child(Tab::new().label("Content"))
+                            .child(Tab::new().label("Saves")),
+                    ),
                 )
             })
             .child(div().flex_1())
@@ -468,7 +537,10 @@ impl Render for Workspace {
             State::Failed { path, error } => {
                 self.render_failed(&path.clone(), &error.clone(), cx).into_any_element()
             }
-            State::Open(browser) => browser.clone().into_any_element(),
+            State::Open(browser) => match (self.view, &self.saves) {
+                (View::Saves, Some(saves)) => saves.clone().into_any_element(),
+                _ => browser.clone().into_any_element(),
+            },
         };
         v_flex()
             .id("workspace")
@@ -482,6 +554,14 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::game_settings))
             .on_action(cx.listener(Self::quit))
             .on_action(cx.listener(Self::toggle_theme))
+            .on_action(cx.listener(|this, _: &ShowContent, window, cx| {
+                this.set_view(View::Content, window, cx)
+            }))
+            .on_action(
+                cx.listener(|this, _: &ShowSaves, window, cx| {
+                    this.set_view(View::Saves, window, cx)
+                }),
+            )
             .drag_over::<ExternalPaths>(|style, _, _, cx| {
                 style.bg(cx.theme().drop_target.opacity(0.35))
             })

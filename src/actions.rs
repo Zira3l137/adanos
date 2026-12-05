@@ -28,11 +28,15 @@ actions!(
         PageUp,
         PreviousClass,
         NextClass,
+        ShowContent,
+        ShowSaves,
+        WriteSave,
     ]
 );
 
 pub const WORKSPACE: &str = "Workspace";
 pub const BROWSER: &str = "Browser";
+pub const SAVES: &str = "Saves";
 
 /// `secondary-` stands for the platform's usual modifier, Cmd on macOS and Ctrl elsewhere, which
 /// only a binding loaded against the running platform can resolve.
@@ -46,6 +50,9 @@ pub fn bind(cx: &mut App) {
         binding("secondary-o", OpenGame, WORKSPACE, cx),
         binding("f5", ReloadGame, WORKSPACE, cx),
         binding("secondary-q", Quit, WORKSPACE, cx),
+        binding("secondary-1", ShowContent, WORKSPACE, cx),
+        binding("secondary-2", ShowSaves, WORKSPACE, cx),
+        binding("secondary-s", WriteSave, SAVES, cx),
         binding("secondary-f", FocusSearch, BROWSER, cx),
         binding("alt-left", GoBack, BROWSER, cx),
         binding("alt-right", GoForward, BROWSER, cx),
