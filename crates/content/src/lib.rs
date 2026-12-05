@@ -1,11 +1,12 @@
 //! What Adanos reads from a Gothic game, kept apart from its window so that it can be tested and
 //! used without one: the game's folder and archives, its scripts run to fill every instance in,
-//! and the text of every spoken line.
+//! the text of every spoken line, and the game's saves.
 
 mod codepage;
 mod content;
 mod dialogue;
 mod game;
+pub mod save;
 
 use std::path::PathBuf;
 
@@ -17,6 +18,7 @@ pub use content::Dialogue;
 pub use content::Entry;
 pub use content::Kind;
 pub use content::Member;
+pub use content::Names;
 pub use content::Npc;
 pub use content::SCRIPT_PATH;
 pub use content::Said;
@@ -56,6 +58,24 @@ pub enum Error {
     Script(#[source] zenkit::Error),
     #[error("cannot read the cutscene library")]
     Library(#[source] zenkit::Error),
+    #[error("cannot open the save {}", path.display())]
+    Save {
+        path: PathBuf,
+        #[source]
+        source: zenkit::Error,
+    },
+    #[error("cannot write the save {}", path.display())]
+    WriteSave {
+        path: PathBuf,
+        #[source]
+        source: zenkit::Error,
+    },
+    #[error("cannot write {}", path.display())]
+    Write {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
 }
 
 impl Error {

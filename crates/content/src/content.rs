@@ -2,6 +2,7 @@
 //! dialogues' lines and what NPCs carry and look like.
 
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -121,6 +122,60 @@ pub struct Class {
     pub entries: Vec<usize>,
 }
 
+/// What the scripts call the engine's numbers, from their constants, like `STRENGTH` for
+/// attribute 4 (`ATR_STRENGTH`). The games number talents and guilds differently, and mods add
+/// their own.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Names {
+    pub attributes: BTreeMap<i32, String>,
+    pub protections: BTreeMap<i32, String>,
+    pub talents: BTreeMap<i32, String>,
+    pub guilds: BTreeMap<i32, String>,
+}
+
+impl Names {
+    fn of(script: &Script) -> Self {
+        let mut names = Self::default();
+        for symbol in &script.symbols {
+            let SymbolKind::Int(values) = &symbol.kind else { continue };
+            let [value] = values[..] else { continue };
+            if !symbol.is_const() {
+                continue;
+            }
+            let groups = [
+                ("ATR_", &mut names.attributes, 8),
+                ("PROT_", &mut names.protections, 8),
+                ("NPC_TALENT_", &mut names.talents, 64),
+                ("GIL_", &mut names.guilds, 256),
+            ];
+            for (prefix, group, limit) in groups {
+                let Some(name) = symbol.name.strip_prefix(prefix) else { continue };
+                // Bounds and separators share the prefix, like ATR_INDEX_MAX and
+                // GIL_SEPERATOR_HUM; for numbers with two names, like GIL_HUMAN and GIL_PAL, the
+                // later one is the one the scripts use.
+                let bound = name == "MAX" || name.ends_with("INDEX_MAX") || name == "UNKNOWN";
+                if !bound && !name.contains("SEPERATOR") && (0..limit).contains(&value) {
+                    group.insert(value, name.to_owned());
+                }
+            }
+        }
+        names
+    }
+
+    /// A constant's name as a person writes it: `HITPOINTS_MAX` as `Hitpoints max`.
+    pub fn pretty(name: &str) -> String {
+        let mut out = String::with_capacity(name.len());
+        for (i, c) in name.chars().enumerate() {
+            match c {
+                '_' => out.push(' '),
+                c if i == 0 => out.push(c.to_ascii_uppercase()),
+                c => out.push(c.to_ascii_lowercase()),
+            }
+        }
+        out
+    }
+}
+
 /// A spoken line's text and voice file, from the cutscene library.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Said {
@@ -138,6 +193,7 @@ pub struct Content {
     /// Whether the scripts came from an archive rather than the game's folder.
     pub scripts_in_archive: bool,
     pub has_library: bool,
+    pub names: Names,
     by_symbol: HashMap<u32, usize>,
     by_name: HashMap<String, usize>,
     library: HashMap<String, Said>,
@@ -180,6 +236,7 @@ impl Content {
             .map(|(_, i)| i)
             .collect();
 
+        let names = Names::of(&script);
         let mut vm = Vm::new(script);
         vm.options.allow_null_instance_access = true;
         vm.set_error_handler(vm::lenient);
@@ -197,6 +254,7 @@ impl Content {
         let recorded = std::mem::take(&mut recorded.borrow_mut().npcs);
         let mut content = Self::collect(&vm, &instances, errors, recorded);
         content.library = library;
+        content.names = names;
         content.has_library = !content.library.is_empty();
         content.scripts_in_archive = scripts_in_archive;
         content.detected = Codepage::detect(
@@ -335,6 +393,7 @@ impl Content {
             codepage: Codepage::Western,
             scripts_in_archive: false,
             has_library: false,
+            names: Names::default(),
             by_symbol,
             by_name,
             library: HashMap::new(),
@@ -481,5 +540,45 @@ fn add_item(npc: &mut Npc, item: u32, count: i32) {
     match npc.inventory.iter_mut().find(|(i, _)| *i == item) {
         Some((_, n)) => *n += count,
         None => npc.inventory.push((item, count)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use zenkit::daedalus::Symbol;
+    use zenkit::daedalus::SymbolFlags;
+
+    use super::*;
+
+    fn constant(name: &str, value: i32) -> Symbol {
+        let mut symbol = Symbol::new(name, SymbolKind::Int(vec![value]));
+        symbol.flags = SymbolFlags::CONST;
+        symbol
+    }
+
+    #[test]
+    fn names_numbers_from_constants() {
+        let symbols = vec![
+            constant("ATR_HITPOINTS_MAX", 1),
+            constant("ATR_INDEX_MAX", 8),
+            constant("GIL_HUMAN", 1),
+            constant("GIL_PAL", 1),
+            constant("GIL_SEPERATOR_HUM", 16),
+            constant("GIL_MAX", 66),
+            constant("NPC_TALENT_UNKNOWN", 0),
+            constant("NPC_TALENT_SMITH", 13),
+            constant("PROT_FIRE", 3),
+            constant("PROT_TOO_HIGH", 9),
+            Symbol::new("ATR_NOT_CONSTANT", SymbolKind::Int(vec![2])),
+        ];
+        let names = Names::of(&Script { symbols, ..Script::default() });
+        let pairs = |map: &BTreeMap<i32, String>| -> Vec<(i32, String)> {
+            map.iter().map(|(k, v)| (*k, v.clone())).collect()
+        };
+        assert_eq!(pairs(&names.attributes), [(1, "HITPOINTS_MAX".to_owned())]);
+        assert_eq!(pairs(&names.guilds), [(1, "PAL".to_owned())]);
+        assert_eq!(pairs(&names.talents), [(13, "SMITH".to_owned())]);
+        assert_eq!(pairs(&names.protections), [(3, "FIRE".to_owned())]);
+        assert_eq!(Names::pretty("HITPOINTS_MAX"), "Hitpoints max");
     }
 }

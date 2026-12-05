@@ -8801,6 +8801,8 @@ dependencies = [
  "zenkit-rs-core",
  "zenkit-rs-cutscene",
  "zenkit-rs-daedalus",
+ "zenkit-rs-material",
+ "zenkit-rs-mesh",
  "zenkit-rs-save",
  "zenkit-rs-texture",
  "zenkit-rs-vfs",

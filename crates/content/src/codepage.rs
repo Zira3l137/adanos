@@ -46,6 +46,16 @@ impl Codepage {
         self.encoding().decode_without_bom_handling(&bytes).0.into_owned()
     }
 
+    /// Turns text into the Latin-1 form the game's files keep it in, the way back from
+    /// [`decode`](Self::decode). `None` when this code page has no byte for one of its letters.
+    pub fn encode(self, text: &str) -> Option<String> {
+        if text.is_ascii() {
+            return Some(text.to_owned());
+        }
+        let (bytes, _, unmappable) = self.encoding().encode(text);
+        (!unmappable).then(|| bytes.iter().map(|&b| char::from(b)).collect())
+    }
+
     /// Guesses the code page of a game's texts, like its item names and dialogue lines.
     ///
     /// Cyrillic letters all lie above 0xC0, so Russian text is mostly such bytes. Polish and Czech
@@ -102,6 +112,20 @@ mod tests {
         assert_eq!(Codepage::CentralEuropean.decode(&latin1(b"Z\xB3oto")), "Złoto");
         assert_eq!(Codepage::Western.decode(&latin1(b"Sch\xE4del")), "Schädel");
         assert_eq!(Codepage::Western.decode("plain"), "plain");
+    }
+
+    #[test]
+    fn encodes_back() {
+        for (codepage, text) in [
+            (Codepage::Cyrillic, "Амулет"),
+            (Codepage::CentralEuropean, "Złoto"),
+            (Codepage::Western, "Schädel"),
+        ] {
+            let latin1 = codepage.encode(text).unwrap();
+            assert_eq!(codepage.decode(&latin1), text);
+        }
+        assert_eq!(Codepage::Western.encode("Амулет"), None);
+        assert_eq!(Codepage::Cyrillic.encode("plain").as_deref(), Some("plain"));
     }
 
     #[test]

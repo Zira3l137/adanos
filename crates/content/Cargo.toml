@@ -15,6 +15,7 @@ zenkit = { package = "zenkit-rs", version = "0.1.4", default-features = false, f
     "vfs",
     "cutscene",
     "daedalus",
+    "save",
     "parallel",
 ] }
 

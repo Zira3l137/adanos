@@ -176,7 +176,7 @@ impl ModIni {
 }
 
 /// The entry of `dir` named `name`, ignoring case, as Windows does.
-fn child(dir: &Path, name: &str) -> Option<PathBuf> {
+pub(crate) fn child(dir: &Path, name: &str) -> Option<PathBuf> {
     let exact = dir.join(name);
     if exact.exists() {
         return Some(exact);
