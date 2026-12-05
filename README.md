@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/adanos.png" alt="Adanos" width="128">
+  <img src="docs/banner.png" alt="Adanos, a content workbench for Gothic" width="100%">
 </p>
 
 # Adanos
@@ -12,6 +12,11 @@ saves can be changed too: what the hero is and carries, the quest log, and the s
 variables. Its texts can be translated, and put back into an archive the game loads. And its
 archives can be checked against each other: which one the game takes each file from, and what
 one's scripts change in another's.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dialogue-dark.png">
+  <img src="docs/screenshots/dialogue-light.png" alt="Xardas's first dialogue in Gothic II: every line with its speaker and voice file, and the choices it adds" width="100%">
+</picture>
 
 Adanos was made by Zira3l137 with the assistance of Claude (Claude Opus 5.5), Anthropic's AI model.
 
@@ -100,6 +105,42 @@ rendering and layout; `--no-default-features` builds it on Zed's GPUI instead.
 - **Appearance.** Light and dark themes, or the system's, and on Windows 11 (22H2 or later) the
   Mica and Mica Alt window materials. The choice, and the games opened lately, are kept in
   `adanos/settings.toml` in your config folder (`%APPDATA%` on Windows, `~/.config` on Linux).
+
+<table>
+  <tr>
+    <td width="50%"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/items-dark.png">
+        <img src="docs/screenshots/items-light.png" alt="Franco's amulet in the item list, with the tooltip the inventory shows and the NPCs who carry it" width="100%">
+      </picture></td>
+    <td width="50%"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/npc-dark.png">
+        <img src="docs/screenshots/npc-light.png" alt="Xardas with his attributes, looks, armour and dialogues" width="100%">
+      </picture></td>
+  </tr>
+  <tr>
+    <td width="50%"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/saves-dark.png">
+        <img src="docs/screenshots/saves-light.png" alt="A save's hero inventory, with items to give from the scripts" width="100%">
+      </picture></td>
+    <td width="50%"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/translation-dark.png">
+        <img src="docs/screenshots/translation-light.png" alt="Russian texts being translated into English, two of them marked for review" width="100%">
+      </picture></td>
+  </tr>
+  <tr>
+    <td width="50%"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/conflicts-dark.png">
+        <img src="docs/screenshots/conflicts-light.png" alt="Six archives newest first, and every file more than one of them has, with the one the game takes" width="100%">
+      </picture></td>
+    <td width="50%"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/scripts-dark.png">
+        <img src="docs/screenshots/scripts-light.png" alt="The scripts an English translation's archive changes in the game's own" width="100%">
+      </picture></td>
+  </tr>
+</table>
+
+The pictures show the Russian Gothic II with a small English translation made in Adanos, and a
+few archives made up to overlap.
 
 The scripts run once, with every function the engine provides doing nothing but those that give
 NPCs their items and looks. So what Adanos shows is each instance as its own code sets it, before
